@@ -972,11 +972,14 @@ const ACTIVIDADES_INICIALES = [
 ];
 
 // ─── GOOGLE SHEETS CONFIG ───────────────────────────────────────────────────────
-const SHEET_ID = '2PACX-1vShp1jIn1tzMtf1arA6tt2IC4ArUIAxNfgO9jB8ZPdaeHrOkxLxe-MM_4LLE3d2OlE0jDy4Y3x8cVzC';
-const SHEET_NAME = 'Actividades';
-const CSV_URL_DIRECT = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vShp1jIn1tzMtf1arA6tt2IC4ArUIAxNfgO9jB8ZPdaeHrOkxLxe-MM_4LLE3d2OlE0jDy4Y3x8cVzC/pub?gid=0&single=true&output=csv';
-const CORS_PROXY = 'https://corsproxy.io/?';
-const CSV_URL = CORS_PROXY + encodeURIComponent(CSV_URL_DIRECT);
+// La hoja se lee directamente de Google (sin intermediarios).
+// Fuente 1: versión publicada en la web (Archivo > Compartir > Publicar en la web).
+// Fuente 2 (respaldo): hoja compartida como "Cualquier persona con el enlace: Lector".
+const SHEET_ID = '1L-DrRjdHtQwL6LoHPNoNS94C-bX4lP73d-KD1EfSVy0';
+const CSV_URLS = [
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vShp1jIn1tzMtf1arA6tt2IC4ArUIAxNfgO9jB8ZPdaeHrOkxLxe-MM_4LLE3d2OlE0jDy4Y3x8cVzC/pub?gid=0&single=true&output=csv',
+  'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&headers=1&gid=0'
+];
 
 
 // ─── ESTADO ─────────────────────────────────────────────────────────────────────
@@ -1012,8 +1015,15 @@ function parseCSV(text) {
 async function loadData() {
   try {
     var cacheBuster = '&_t=' + Date.now();
-    var res = await fetch(CSV_URL + cacheBuster);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var res = null;
+    for (var u = 0; u < CSV_URLS.length; u++) {
+      try {
+        var r = await fetch(CSV_URLS[u] + cacheBuster, { cache: 'no-store' });
+        if (r.ok) { res = r; console.log('EduMed: datos leídos de la fuente', u + 1); break; }
+        console.warn('CSV fuente', u + 1, 'HTTP', r.status);
+      } catch (err) { console.warn('CSV fuente', u + 1, err); }
+    }
+    if (!res) throw new Error('No se pudo leer el Sheet');
     // Forzar decodificación UTF-8 explícita para preservar tildes y caracteres españoles
     var buffer = await res.arrayBuffer();
     var text = new TextDecoder('utf-8').decode(buffer);
